@@ -25,6 +25,9 @@ Usage:
 
 ``--server`` is a Tesserae server, by default the one on this computer. Its
 styles, fonts and widget stylesheet are what the widget is drawn with.
+``--fixtures tools/demo/programme.json`` shows invented films with drawn
+posters (written by ``tools/make_demo.py``), for a picture that many people
+will see. ``--clean`` leaves out the margin and the label.
 ``--options`` may hold a list with one object per cell. ``--fixtures`` shows
 saved fetch() results instead of reading Berlin.de. ``--ai-settings`` is a
 JSON file with ``ai_base_url``, ``ai_api_key`` and ``ai_model`` for the
@@ -64,7 +67,7 @@ def size_token(w: int, h: int) -> str:
     return "lg"
 
 
-def harness(specs: list[dict], theme: str, style: str) -> str:
+def harness(specs: list[dict], theme: str, style: str, clean: bool = False) -> str:
     cells = []
     for spec in specs:
         strings = json.loads((WIDGET / "strings" / f"{spec['lang-file']}.json").read_text(encoding="utf-8"))
@@ -84,6 +87,7 @@ def harness(specs: list[dict], theme: str, style: str) -> str:
         }
         cells.append({"ctx": ctx, "label": spec["label"]})
     payload = json.dumps(cells)
+    body_class = ' class="clean"' if clean else ""
     return f"""<!doctype html>
 <html><head><meta charset="utf-8">
 <link rel="stylesheet" href="/static/icons/phosphor/bold/style.css">
@@ -110,8 +114,11 @@ def harness(specs: list[dict], theme: str, style: str) -> str:
     position: absolute; left: 0; bottom: 0; z-index: 3; padding: 2px 5px;
     font: 11px/1.3 Menlo, monospace; background: #000; color: #fff;
   }}
+  /* a picture of the widget alone, as for a catalog: no margin, no label */
+  body.clean {{ background: var(--surface); }}
+  body.clean .sheet {{ padding: 0; gap: 0; }}
 </style></head>
-<body data-theme="{theme}" data-style="{style}">
+<body data-theme="{theme}" data-style="{style}"{body_class}>
 <div class="sheet" id="sheet"></div>
 <script type="module">
   const cells = {payload};
@@ -129,10 +136,12 @@ def harness(specs: list[dict], theme: str, style: str) -> str:
     content.className = "cell-content";
     cell.appendChild(content);
     const tag = document.createElement("span");
-    tag.className = "tag";
-    tag.textContent = spec.label;
+    if (!{json.dumps(clean)}) {{
+      tag.className = "tag";
+      tag.textContent = spec.label;
+    }}
     frame.appendChild(cell);
-    frame.appendChild(tag);
+    if (!{json.dumps(clean)}) frame.appendChild(tag);
     sheet.appendChild(frame);
     const strings = spec.ctx.strings;
     spec.ctx.t = (key, fallback) => strings[key] ?? fallback ?? key;
@@ -204,6 +213,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(local.read_bytes(), ctype)
             self.send_error(404)
             return
+        if path.startswith("/demo/"):  # the invented films of tools/demo
+            demo = (ROOT / "tools" / "demo").resolve()
+            local = (demo / path[len("/demo/"):]).resolve()
+            if demo in local.parents and local.is_file():
+                ctype = {".svg": "image/svg+xml", ".json": "application/json"}.get(
+                    local.suffix, "application/octet-stream")
+                return self._send(local.read_bytes(), ctype)
+            self.send_error(404)
+            return
         if path.startswith("/static/") or path.startswith("/plugins/"):
             cached = (CACHE / path.lstrip("/")).resolve()
             if CACHE not in cached.parents:
@@ -237,6 +255,8 @@ def main() -> None:
     ap.add_argument("--options", default="{}", help="one object for every cell, or a list, one per cell")
     ap.add_argument("--fixtures", default="", help="JSON list of fetch() results, one per cell (cycled)")
     ap.add_argument("--ai-settings", default="", help="JSON file with ai_base_url, ai_api_key, ai_model")
+    ap.add_argument("--clean", action="store_true",
+                    help="a picture of the widget alone, without margin and label")
     ap.add_argument("--width", type=int, default=1300)
     ap.add_argument("--height", type=int, default=1700)
     args = ap.parse_args()
@@ -247,6 +267,8 @@ def main() -> None:
         options = [options]
     ai = json.loads(Path(args.ai_settings).read_text(encoding="utf-8")) if args.ai_settings else {}
     fixtures = json.loads(Path(args.fixtures).read_text(encoding="utf-8")) if args.fixtures else None
+    if isinstance(fixtures, dict):  # one saved result serves every cell
+        fixtures = [fixtures]
 
     specs = []
     for index, (w, h) in enumerate(cells):
@@ -264,7 +286,7 @@ def main() -> None:
         })
 
     Handler.origin = args.server
-    Handler.page = harness(specs, args.theme, args.style)
+    Handler.page = harness(specs, args.theme, args.style, args.clean)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     port = httpd.server_address[1]

@@ -6,7 +6,7 @@
   "scope_all": "All Berlin cinemas",
   "selection_upcoming": "Upcoming releases",
   "selection_both": "Running films and upcoming releases",
-  "source": "Source: Berlin.de",
+  "source": "Source: {name}",
   "updated": "As of {date}",
   "stale": "Berlin.de cannot be reached right now. This is the programme that was loaded last.",
   "no_films": "No films are listed for this selection right now.",

@@ -4,6 +4,10 @@ Ein Widget für [Tesserae](https://github.com/dmellok/tesserae), das die Filme z
 
 [English version of this page](README.md)
 
+![Das Widget mit acht erfundenen Filmen und gezeichneten Plakaten](assets/kino-berlin.png)
+
+*Das Widget mit erfundenen Filmen, wie sie `tools/make_demo.py` für Bilder schreibt.*
+
 ## Installieren
 
 **Aus dem Katalog:** Sobald das Widget im Tesserae-Katalog gelistet ist, lässt es sich unter **Settings → Widgets → Browse catalog** installieren.
@@ -40,7 +44,7 @@ Mit einem Zugang zu einer OpenAI-kompatiblen API, etwa Mistral, fasst das Widget
 
 Jeder Film wird nur einmal zusammengefasst; die Antwort wird gespeichert. Ohne Schlüssel, oder wenn die API nicht antwortet, übernehmen die ersten Sätze der Beschreibung von Berlin.de. Nach einem Fehler lässt das Widget die API eine halbe Stunde lang in Ruhe.
 
-Die Zusammenfassung ist so lang, wie die Karten des Layouts Platz haben: rund 220 Zeichen bei 8 Filmen pro Seite, rund 115 bei 6 Filmen und rund 85 bei 9 Filmen (bei einer Seite von 1200 × 1600 Pixeln). So wird sie möglichst nie abgeschnitten.
+Die Zusammenfassung ist so lang, wie die Karten des Layouts Platz haben: rund 220 Zeichen bei 8 Filmen pro Seite, rund 105 bei 6 Filmen und rund 85 bei 9 Filmen (bei einer Seite von 1200 × 1600 Pixeln). So wird sie möglichst nie abgeschnitten.
 
 Das Widget darf aus Sicherheitsgründen nur `www.berlin.de` und `api.mistral.ai` ansprechen. Eine andere API-Adresse funktioniert, nachdem ihr Host in `plugin.json` unter `requires` eingetragen ist.
 
@@ -62,7 +66,15 @@ Kann Berlin.de nicht erreicht werden, zeigt das Widget das zuletzt geladene Prog
 ```sh
 python3 kino_berlin/tests/test_server.py          # server.py prüfen
 python3 tools/make_fixtures.py                    # die gespeicherten Seiten der Tests schreiben
+python3 tools/make_demo.py                        # erfundene Filme mit gezeichneten Plakaten schreiben
 python3 tools/preview.py --out preview/sheet.png  # das Widget im Headless-Chrome darstellen
+```
+
+Ein Bild des Widgets zeigt Filmplakate, die anderen gehören. Für ein Bild, das
+viele Menschen sehen werden, stelle stattdessen die erfundenen Filme dar:
+
+```sh
+python3 tools/preview.py --fixtures tools/demo/programme.json --clean --cells 1200x1600 --width 1200 --height 1600 --out demo.png
 ```
 
 Die Prüfungen brauchen nichts aus dem Internet. Sie lesen Seiten unter `kino_berlin/tests/fixtures/`, die `tools/make_fixtures.py` mit erfundenen Filmen schreibt, und sie sprechen mit einer nachgestellten KI. Die gespeicherten Seiten zeigen das Programm vom 9. Dezember 2026; dieses Datum ist dort „heute".

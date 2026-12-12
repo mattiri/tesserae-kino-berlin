@@ -6,7 +6,7 @@
   "scope_all": "Alle Berliner Kinos",
   "selection_upcoming": "Kommende Neustarts",
   "selection_both": "Laufende und kommende Filme",
-  "source": "Quelle: Berlin.de",
+  "source": "Quelle: {name}",
   "updated": "Stand {date}",
   "stale": "Berlin.de ist gerade nicht erreichbar. Das ist der zuletzt geladene Spielplan.",
   "no_films": "Für diese Auswahl stehen gerade keine Filme im Programm.",

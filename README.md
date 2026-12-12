@@ -8,6 +8,10 @@ of the city of Berlin.
 
 [Deutsche Fassung dieser Seite](README.de.md)
 
+![The widget with eight invented films and drawn posters](assets/kino-berlin.png)
+
+*The widget with invented films, as `tools/make_demo.py` writes them for pictures.*
+
 ## Install
 
 **From the catalog:** once the widget is listed in the Tesserae catalog, install it
@@ -57,7 +61,7 @@ does not answer, the first sentences of the description of Berlin.de are shown.
 After a failure the widget leaves the API alone for half an hour.
 
 The summary is as long as the cards of the layout have room for: about 220
-characters with 8 films per page, about 115 with 6 films and about 85 with 9 films
+characters with 8 films per page, about 105 with 6 films and about 85 with 9 films
 (on a page of 1200 × 1600 pixels). That way it is shown whole wherever possible.
 
 For its own safety the widget may only talk to `www.berlin.de` and
@@ -97,7 +101,15 @@ shows the page the display will paint next and does not turn.
 ```sh
 python3 kino_berlin/tests/test_server.py          # check server.py
 python3 tools/make_fixtures.py                    # write the saved pages the tests read
+python3 tools/make_demo.py                        # write invented films with drawn posters
 python3 tools/preview.py --out preview/sheet.png  # render the widget in headless Chrome
+```
+
+A picture of the widget shows film posters that belong to others. For a picture
+that many people will see, render the invented films instead:
+
+```sh
+python3 tools/preview.py --fixtures tools/demo/programme.json --clean --cells 1200x1600 --width 1200 --height 1600 --out demo.png
 ```
 
 The tests need nothing from the network. They read pages in

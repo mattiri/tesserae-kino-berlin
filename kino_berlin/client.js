@@ -157,14 +157,37 @@ function fit(root, layout) {
   let [columns, rows] = LAYOUTS[layout] || LAYOUTS["6"];
   const columnFits = (n) => (box.width - columnGap * (n - 1)) / n >= Math.max(120, 5.4 * em);
   while (columns > 1 && !columnFits(columns)) columns--;
-  // A row is given up only when even a poster with a title is too much
-  // for it; the summaries are cut down first.
   const [needed, full, most] = LINES[layout] || LINES["6"];
+  const cardWidth = (box.width - columnGap * (columns - 1)) / columns;
+  const cardGap = parseFloat(getComputedStyle(cards[0].querySelector(".kb-content")).rowGap) || 0;
   const rowHeight = (total) => (box.height - rowGap * (total - 1)) / total;
-  while (rows > 1 && rowHeight(rows) / em < 7.5) rows--;
-  const height = rowHeight(rows) / em;
-  let lines = full;
-  if (height < needed) lines = height >= 11 ? Math.max(1, Math.round(full / 2)) : height >= 7.5 ? 1 : 0;
+  const linesFor = (height) =>
+    height >= needed ? full : height >= 11 ? Math.max(1, Math.round(full / 2)) : height >= 7.5 ? 1 : 0;
+
+  // The first card's text, as tall as it is in a card as wide as the column
+  cards.forEach((card, index) => { card.hidden = index >= columns; });
+  const textAsWideAsTheCard = textProbe(grid, full);
+  // How wide poster and text are in a row of ``height`` with ``lines`` of
+  // summary: a poster is as wide as the room the text leaves it, and the
+  // text gets smaller as both grow narrower, so its height counts at that
+  // narrower width.
+  const contentWidth = (height, lines) => {
+    const text = textAsWideAsTheCard(lines);
+    return Math.min(cardWidth, (0.75 * Math.max(0, height - cardGap)) / (1 + (0.75 * text) / cardWidth));
+  };
+  // Rows are given up from the bottom as long as they would leave poster
+  // and text too little of the card's width; a row that is left shows
+  // fewer lines first.
+  let chosen = null;
+  for (let total = rows; total >= 1; total--) {
+    const lines = linesFor(rowHeight(total) / em);
+    if (contentWidth(rowHeight(total), lines) >= 0.62 * cardWidth) {
+      chosen = { rows: total, lines };
+      break;
+    }
+  }
+  rows = chosen ? chosen.rows : 1;
+  let lines = chosen ? chosen.lines : linesFor(rowHeight(1) / em);
 
   grid.style.setProperty("--kb-cols", columns);
   grid.style.setProperty("--kb-rows", rows);
@@ -175,6 +198,23 @@ function fit(root, layout) {
   grid.style.setProperty("--kb-lines", lines);
   root.classList.toggle("kb--no-summary", lines === 0);
   return columns * rows;
+}
+
+// Measures the first card's text with poster and text as wide as the card
+// and gives a function: the text's height for a count of lines. A line's
+// height and the height of the rest of the text do not change with the
+// count.
+function textProbe(grid, lines) {
+  const card = [...grid.querySelectorAll(".kb-card")].find((one) => !one.hidden);
+  const text = card?.querySelector(".kb-text");
+  if (!text) return () => 0;
+  grid.style.setProperty("--kb-lines", lines);
+  const before = text.offsetHeight;
+  grid.style.setProperty("--kb-lines", lines + 1);
+  const lineHeight = text.offsetHeight - before;
+  grid.style.setProperty("--kb-lines", lines);
+  const rest = before - lines * lineHeight; // title, line of data and the gaps
+  return (count) => rest + count * lineHeight;
 }
 
 // How many lines of summary a card has room for when poster and text are
@@ -265,7 +305,7 @@ export default async function render(shadow, ctx) {
     const stamp = Number.isNaN(updated.getTime())
       ? dayAndMonth(utcDate(today), locale)
       : `${dayAndMonth(updated, locale)} ${formatted(updated, locale, { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })}`;
-    footer = `<p class="kb-foot"><span>${escapeHtml(t("source", "Source: Berlin.de"))}</span><span>${escapeHtml(fill(t("updated", "As of {date}"), { date: stamp }))}</span></p>`;
+    footer = `<p class="kb-foot"><span>${escapeHtml(fill(t("source", "Source: {name}"), { name: data.source || "Berlin.de" }))}</span><span>${escapeHtml(fill(t("updated", "As of {date}"), { date: stamp }))}</span></p>`;
   }
 
   const cards = items.map((film, index) => {

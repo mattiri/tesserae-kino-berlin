@@ -314,6 +314,18 @@ class Summaries(unittest.TestCase):
         self.assertLessEqual(len(summary), 81)
         self.assertNotIn("zweite Satz", summary)
 
+    def test_a_period_after_a_number_or_an_abbreviation_ends_no_sentence(self) -> None:
+        text = ("Lena wird zu den 50. Spielen gerufen, z. B. im Kapitol. Nr. 3 ist das Kapitol. "
+                "Dann kommt der Dr. Winter. Es ist soweit!")
+        self.assertEqual(server._sentences(text), [
+            "Lena wird zu den 50. Spielen gerufen, z. B. im Kapitol.",
+            "Nr. 3 ist das Kapitol.",
+            "Dann kommt der Dr. Winter.",
+            "Es ist soweit!",
+        ])
+        self.assertEqual(server.shorten("Lena wird zu den 50. Spielen gerufen, die strengere Regeln haben. Noch ein Satz.", 40),
+                         "Lena wird zu den 50. Spielen gerufen …")
+
     def test_the_teaser_ends_with_an_ellipsis(self) -> None:
         self.assertEqual(server._teaser_text("Lena wird auserwählt ..."), "Lena wird auserwählt …")
         self.assertEqual(server._teaser_text("Alles klar."), "Alles klar.")
@@ -534,6 +546,19 @@ class Programme(unittest.TestCase):
         self.assertLessEqual(len(film["summary"]), server.SUMMARY_CHARS["6"], "as long as a card has room for")
         self.assertEqual(film["ai"], "no_api_key")
         self.assertEqual(data["ai_used"], 0)
+
+    def test_a_wide_cell_gets_shorter_summaries(self) -> None:
+        ai = FakeAI()
+        folder = data_dir()
+        with patch.object(server, "_get", FakeBerlin()), patch.object(server, "_post_json", ai):
+            server.programme({"layout": "6", "page": 1}, settings(), folder,
+                             ctx={"data_dir": str(folder), "cell_w": 1200, "cell_h": 1600})
+            server.programme({"layout": "6", "page": 1}, settings(), folder,
+                             ctx={"data_dir": str(folder), "cell_w": 1200, "cell_h": 800})
+        asked = [p["messages"][0]["content"] for p in ai.payloads]
+        self.assertTrue(any(f"höchstens {server.SUMMARY_CHARS['6']} Zeichen" in text for text in asked))
+        self.assertTrue(any(f"höchstens {server.SUMMARY_CHARS_WIDE['6']} Zeichen" in text for text in asked))
+        self.assertFalse(server._is_wide({}), "a cell of unknown shape")
 
     def test_the_summary_is_as_long_as_the_layout_has_room_for(self) -> None:
         ai = FakeAI()

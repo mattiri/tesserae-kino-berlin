@@ -5,3 +5,4 @@
 /.github  export-ignore
 /tools    export-ignore
 /kino_berlin/tests  export-ignore
+/assets   export-ignore

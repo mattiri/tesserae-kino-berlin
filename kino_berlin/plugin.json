@@ -1,7 +1,7 @@
 {
   "tesserae_compat": "1.x",
   "name": "Kino Berlin",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "kind": "widget",
   "description": "The films showing in Berlin's cinemas, each with its poster and a short summary: the top films and recent starts of all cinemas, or the programme of cinemas you choose, with their next shows. The programme comes from Berlin.de. An OpenAI-compatible API, set up in the widget's settings, writes the summaries; without one, the first sentences of Berlin.de's description are shown.",
   "icon": "ph-popcorn",

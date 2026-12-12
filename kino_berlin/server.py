@@ -95,7 +95,10 @@ AI_TEXT_CHARS = 3000
 # Measured on a panel of 1200 by 1600: a line holds about 34 characters
 # in the layouts with three columns and 28 in the one with four; the
 # budgets leave a tenth of the room for lines that break early.
-SUMMARY_CHARS = {"6": 115, "8": 220, "9": 85}
+SUMMARY_CHARS = {"6": 105, "8": 220, "9": 85}
+# The same for a cell that is wider than it is tall: with six films the
+# poster and the text of a card are narrower there, so fewer characters fit.
+SUMMARY_CHARS_WIDE = {"6": 90, "8": 220, "9": 85}
 DEFAULT_SUMMARY = 220
 # what the API may go over that before the summary loses its last sentences
 SUMMARY_SLACK = 10
@@ -661,10 +664,29 @@ def _cinema_films(
 # --------------------------------------------------------------------------
 # \x22 and \x27 are the two kinds of quote
 _SENTENCE_END = re.compile(r"(?<=[.!?…])[\x22\x27„“”’)]*\s+(?=[A-ZÄÖÜ0-9„“‘’(\[\x22\x27])")
+# a period that ends no sentence: one after a number ("an den 50. Spielen")
+# or after an abbreviation ("z. B.", "Nr.")
+_ABBREVIATION_END = re.compile(
+    r"(?:\b[A-Za-zÄÖÜäöü]\.){1,2}(?:\s?[A-Za-zÄÖÜäöü]{1,3}\.)?$"
+    r"|\b(?:Nr|St|Dr|Prof|approx|etc|bzw|ca|evtl|ggf|inkl|bspw)\.$",
+    re.I,
+)
 
 
 def _sentences(paragraph: str) -> list[str]:
-    return [part.strip() for part in _SENTENCE_END.split(paragraph) if part.strip()]
+    """The sentences of a text. A period after a number or an abbreviation
+    does not end one."""
+    out: list[str] = []
+    start = 0
+    for boundary in _SENTENCE_END.finditer(paragraph):
+        before = paragraph[: boundary.start()].rstrip()
+        number = before.endswith(".") and before[:-1].endswith(tuple("0123456789"))
+        if number or _ABBREVIATION_END.search(before):
+            continue
+        out.append(paragraph[start : boundary.start()])
+        start = boundary.end()
+    out.append(paragraph[start:])
+    return [part.strip() for part in out if part.strip()]
 
 
 def shorten(text: str, limit: int = DEFAULT_SUMMARY, max_sentences: int = 3) -> str:
@@ -867,6 +889,15 @@ def _layout(options: dict[str, Any]) -> str:
     return layout if layout in LAYOUTS else "6"
 
 
+def _is_wide(ctx: dict[str, Any]) -> bool:
+    """Whether the cell the widget is drawn in is wider than it is tall
+    (the host says so in ``ctx``; a cell of unknown shape is not)."""
+    try:
+        return int(ctx["cell_w"]) > int(ctx["cell_h"])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def _page_number(page_option: Any, pages: int, data_dir: Path, ctx: dict[str, Any]) -> int:
     """The page to show: the one chosen, or, with 0, the next of the
     placement's turn."""
@@ -949,7 +980,8 @@ def programme(
     pages = max(1, -(-len(listing) // per_page))
     page = _page_number(options.get("page"), pages, data_dir, ctx)
     # a summary is as long as a card of this layout has room for
-    budget = SUMMARY_CHARS.get(_layout(options), SUMMARY_CHARS["6"])
+    table = SUMMARY_CHARS_WIDE if _is_wide(ctx) else SUMMARY_CHARS
+    budget = table.get(_layout(options), table["6"])
 
     items: list[dict[str, Any]] = []
     for entry in listing[(page - 1) * per_page : page * per_page]:
