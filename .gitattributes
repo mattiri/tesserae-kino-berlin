@@ -1,0 +1,7 @@
+# A release archive holds the widget and nothing else: the catalog's
+# installer accepts, beside files at the root, only folders that are
+# themselves plugins. The tests are for the repository, not for the
+# installation.
+/.github  export-ignore
+/tools    export-ignore
+/kino_berlin/tests  export-ignore

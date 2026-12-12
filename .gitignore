@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# pictures of the local preview: they show film posters
+preview/
+
+# built for the upload into Tesserae; a release is a tag instead
+kino_berlin.zip

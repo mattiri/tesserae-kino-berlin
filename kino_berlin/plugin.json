@@ -1,0 +1,349 @@
+{
+  "tesserae_compat": "1.x",
+  "name": "Kino Berlin",
+  "version": "0.4.0",
+  "kind": "widget",
+  "description": "The films showing in Berlin's cinemas, each with its poster and a short summary: the top films and recent starts of all cinemas, or the programme of cinemas you choose, with their next shows. The programme comes from Berlin.de. An OpenAI-compatible API, set up in the widget's settings, writes the summaries; without one, the first sentences of Berlin.de's description are shown.",
+  "icon": "ph-popcorn",
+  "category": "media",
+  "locales": [
+    "de",
+    "en"
+  ],
+  "supports": {
+    "sizes": [
+      "sm",
+      "md",
+      "lg"
+    ]
+  },
+  "requires": [
+    "network:www.berlin.de",
+    "network:api.mistral.ai"
+  ],
+  "cell_options": [
+    {
+      "name": "scope",
+      "type": "select",
+      "label": "Kinos",
+      "default": "all",
+      "choices": [
+        {
+          "value": "all",
+          "label": "All Berlin cinemas"
+        },
+        {
+          "value": "cinemas",
+          "label": "Chosen cinemas"
+        }
+      ],
+      "help": "All cinemas shows the top films and the recent starts of the past weeks. Chosen cinemas shows their programme, each film with its cinema and its next shows."
+    },
+    {
+      "name": "cinemas",
+      "type": "multiselect",
+      "label": "Kinos auswählen",
+      "default": [],
+      "choices_from": "cinemas",
+      "help": "Up to six cinemas. The list comes from Berlin.de.",
+      "show_if": {
+        "scope": [
+          "cinemas"
+        ]
+      }
+    },
+    {
+      "name": "layout",
+      "type": "select",
+      "label": "Filme pro Seite",
+      "default": "6",
+      "choices": [
+        {
+          "value": "6",
+          "label": "6 films (3 across, 2 rows)"
+        },
+        {
+          "value": "8",
+          "label": "8 films (4 across, 2 rows)"
+        },
+        {
+          "value": "9",
+          "label": "9 films (3 across, 3 rows)"
+        }
+      ],
+      "help": "The more films, the smaller the posters and the text."
+    },
+    {
+      "name": "programme",
+      "type": "select",
+      "label": "Filme",
+      "default": "now",
+      "choices": [
+        {
+          "value": "now",
+          "label": "Only films running now"
+        },
+        {
+          "value": "upcoming",
+          "label": "Only upcoming releases"
+        },
+        {
+          "value": "both",
+          "label": "Running films and upcoming releases"
+        }
+      ],
+      "help": "A film runs from its first day. With upcoming releases, the day a film starts is shown in the line of data.",
+      "show_if": {
+        "scope": [
+          "all"
+        ]
+      }
+    },
+    {
+      "name": "page",
+      "type": "number",
+      "label": "Seite",
+      "default": 0,
+      "help": "0 shows the next page on every render for the display, and after the last page the first again. A number from 1 on always shows that page."
+    },
+    {
+      "name": "ai_summary",
+      "type": "boolean",
+      "label": "Mit KI zusammenfassen",
+      "default": true,
+      "help": "An OpenAI-compatible API, set up in the widget's settings, sums up a film's description in two or three sentences. Without an API key, the first sentences of Berlin.de's description are shown."
+    },
+    {
+      "name": "language",
+      "type": "select",
+      "label": "Sprache der Zusammenfassung",
+      "default": "de",
+      "choices": [
+        {
+          "value": "de",
+          "label": "Deutsch"
+        },
+        {
+          "value": "en",
+          "label": "English"
+        }
+      ],
+      "show_if": {
+        "ai_summary": true
+      },
+      "advanced": true,
+      "help": "The language of the AI summaries."
+    }
+  ],
+  "settings": [
+    {
+      "name": "ai_base_url",
+      "type": "string",
+      "label": "AI address",
+      "default": "https://api.mistral.ai/v1",
+      "help": "The base address of an OpenAI-compatible API. The widget calls its /chat/completions."
+    },
+    {
+      "name": "ai_api_key",
+      "type": "string",
+      "label": "AI API key",
+      "secret": true,
+      "help": "The key of the AI API. It is stored as a secret."
+    },
+    {
+      "name": "ai_model",
+      "type": "string",
+      "label": "AI model",
+      "default": "mistral-small-latest",
+      "help": "The model the AI API summarises with."
+    }
+  ],
+  "render": {
+    "needs_network": true,
+    "paid": {
+      "ai_summary": true
+    },
+    "per_placement": true
+  },
+  "updates": {
+    "on_schedule": [
+      {
+        "kind": "daily",
+        "suggested_at": "10:00"
+      }
+    ]
+  },
+  "data_schema": {
+    "color": "#256E6B",
+    "fields": [
+      {
+        "name": "items",
+        "type": "arr",
+        "label": "Films"
+      },
+      {
+        "name": "page",
+        "type": "num",
+        "label": "Page"
+      },
+      {
+        "name": "pages",
+        "type": "num",
+        "label": "Pages"
+      },
+      {
+        "name": "total",
+        "type": "num",
+        "label": "Films in the programme"
+      },
+      {
+        "name": "date",
+        "type": "str",
+        "label": "Date"
+      }
+    ],
+    "sample": {
+      "kind": "programme",
+      "date": "2026-12-09",
+      "updated": "2026-12-09T17:01+01:00",
+      "stale": false,
+      "scope": "all",
+      "selection": "now",
+      "cinemas": [],
+      "layout": "6",
+      "page": 1,
+      "pages": 1,
+      "total": 6,
+      "items": [
+        {
+          "id": 317167,
+          "title": "Wild Horse Nine",
+          "image": "https://www.berlin.de/kino/_img/filmbilder/p_317167_Plakat600.jpg",
+          "image_kind": "poster",
+          "genre": "Schwarze Komödie",
+          "runtime": 118,
+          "fsk": "12",
+          "start": "2026-11-12",
+          "director": "",
+          "cast": "",
+          "year": 2026,
+          "top": true,
+          "url": "https://www.berlin.de/kino/_bin/filmdetail.php/317167/",
+          "summary": "Chile im Jahre 1973: Da ein Militärputsch unausweichlich scheint, werden der CIA-Agent Lee und sein Partner auf eine abgelegene Insel geschickt, um einen abtrünnigen Agenten zur Strecke zu bringen. Dort beginnt für die beiden eine Reise an den Rand des Wahnsinns.",
+          "ai": "cache",
+          "cinemas": [],
+          "upcoming": false
+        },
+        {
+          "id": 317003,
+          "title": "Der Regenbogenfisch",
+          "image": "https://www.berlin.de/kino/_img/filmbilder/p_317003_Plakat600.jpg",
+          "image_kind": "poster",
+          "genre": "Familienfilm",
+          "runtime": 68,
+          "fsk": null,
+          "start": "2026-11-19",
+          "director": "",
+          "cast": "",
+          "year": 2026,
+          "top": true,
+          "url": "https://www.berlin.de/kino/_bin/filmdetail.php/317003/",
+          "summary": "Dank seiner schillernden Schuppen ist der Regenbogenfisch der schönste Fisch im ganzen Ozean. Er liebt seine Schuppen mehr als alles andere …",
+          "ai": "off",
+          "cinemas": [],
+          "upcoming": false
+        },
+        {
+          "id": 315668,
+          "title": "Lieblingsmenschen - Die außergewöhnliche Freundschaft von Agnes und Amir",
+          "image": "https://www.berlin.de/kino/_img/filmbilder/p_315668_Plakat600.jpg",
+          "image_kind": "poster",
+          "genre": "Tragikomödie",
+          "runtime": 108,
+          "fsk": "6",
+          "start": "2026-11-19",
+          "director": "",
+          "cast": "",
+          "year": 2026,
+          "top": true,
+          "url": "https://www.berlin.de/kino/_bin/filmdetail.php/315668/",
+          "summary": "In einem Park kreuzen sich die Lebenswege zweier völlig verschiedener Menschen.",
+          "ai": "off",
+          "cinemas": [],
+          "upcoming": false
+        },
+        {
+          "id": 316653,
+          "title": "Der Perfekte Urlaub",
+          "image": "https://www.berlin.de/kino/_img/filmbilder/p_316653_Plakat600.jpg",
+          "image_kind": "poster",
+          "genre": "Komödie",
+          "runtime": 117,
+          "fsk": "12",
+          "start": "2026-10-22",
+          "director": "",
+          "cast": "",
+          "year": 2026,
+          "top": true,
+          "url": "https://www.berlin.de/kino/_bin/filmdetail.php/316653/",
+          "summary": "Nachdem ihr Handy-Experiment für einen Abend voller Überraschungen gesorgt hat …",
+          "ai": "off",
+          "cinemas": [],
+          "upcoming": false
+        },
+        {
+          "id": 75910,
+          "title": "French Connection - Brennpunkt Brooklyn (OmU)",
+          "image": null,
+          "image_kind": "poster",
+          "genre": "Action",
+          "runtime": 100,
+          "fsk": "16",
+          "start": null,
+          "director": "",
+          "cast": "",
+          "year": 1971,
+          "top": false,
+          "url": "https://www.berlin.de/kino/_bin/filmdetail.php/75910/",
+          "summary": "Der New Yorker Rauschgiftfahnder Jimmy 'Popeye' Doyle und sein Kollege Buddy Rosso werden bei einer Routine-Razzia auf einen geplanten Heroinschmuggel aufmerksam.",
+          "ai": "off",
+          "cinemas": [
+            {
+              "name": "Yorck/New Yorck",
+              "shows": [
+                {
+                  "date": "2026-12-10",
+                  "time": "21:00",
+                  "note": "OmU"
+                }
+              ]
+            }
+          ],
+          "upcoming": false
+        },
+        {
+          "id": 317161,
+          "title": "Ebenezer - Eine Weihnachtsgeschichte",
+          "image": "https://www.berlin.de/kino/_img/filmbilder/p_317161_Plakat600.jpg",
+          "image_kind": "poster",
+          "genre": "Fantasy",
+          "runtime": 116,
+          "fsk": "12",
+          "start": "2026-11-12",
+          "director": "",
+          "cast": "",
+          "year": 2026,
+          "top": true,
+          "url": "https://www.berlin.de/kino/_bin/filmdetail.php/317161/",
+          "summary": "Kurz vor Weihnachten herrscht in den Gassen Londons geschäftiges Treiben …",
+          "ai": "off",
+          "cinemas": [],
+          "upcoming": false
+        }
+      ],
+      "ai_used": 1,
+      "source": "Berlin.de",
+      "source_url": "https://www.berlin.de/kino/"
+    }
+  }
+}
