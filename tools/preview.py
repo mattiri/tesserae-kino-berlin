@@ -21,7 +21,7 @@ Usage:
         --cells 1200x1600,480x800,800x480,380x240 --options '{"layout": "9"}'
     python3 tools/preview.py --out preview/sheet-cinemas.png --cells 1200x1600 \\
         --options '{"scope": "cinemas", "cinemas": ["30202", "30200"]}' \\
-        --server http://192.168.1.10:8765
+        --server http://tesserae.example:8765
 
 ``--server`` is a Tesserae server, by default the one on this computer. Its
 styles, fonts and widget stylesheet are what the widget is drawn with.
