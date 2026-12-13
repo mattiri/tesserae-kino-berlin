@@ -14,6 +14,9 @@ of the city of Berlin.
 
 ## Install
 
+This repository receives every change automatically from the project's main
+repository, which is not on GitHub. Issues and pull requests are welcome here.
+
 **From the catalog:** once the widget is listed in the Tesserae catalog, install it
 under **Settings → Widgets → Browse catalog**.
 

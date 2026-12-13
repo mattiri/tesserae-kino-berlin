@@ -10,6 +10,9 @@ Ein Widget für [Tesserae](https://github.com/dmellok/tesserae), das die Filme z
 
 ## Installieren
 
+Dieses Repository erhält jede Änderung automatisch aus dem Haupt-Repository des
+Projekts, das nicht auf GitHub liegt. Fehlermeldungen und Pull Requests sind hier willkommen.
+
 **Aus dem Katalog:** Sobald das Widget im Tesserae-Katalog gelistet ist, lässt es sich unter **Settings → Widgets → Browse catalog** installieren.
 
 **Per Upload:** ein Release-Archiv herunterladen oder den Ordner `kino_berlin` so als Zip verpacken, dass das Archiv `kino_berlin/plugin.json` enthält. In Tesserae unter **Widgets → Installed widgets** bei **Upload widget** die Datei auswählen.
