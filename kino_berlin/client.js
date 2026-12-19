@@ -127,18 +127,30 @@ async function whenStyled(shadow) {
   }
 }
 
-// A poster that cannot be loaded is taken out, and the coloured tile
-// behind it shows. What is not there after a few seconds is left out too:
-// the renderer must not wait for it.
+// Loads every poster. One that fails at an address is tried at its second
+// address, and when that fails too, the coloured tile behind it shows.
+// What is not there after a few seconds is left out too: the renderer must
+// not wait for it.
 function whenPictures(shadow) {
   const pictures = [...shadow.querySelectorAll("img.kb-img")];
-  if (!pictures.length) return Promise.resolve();
-  const loaded = Promise.allSettled(pictures.map((img) => img.decode().catch(() => {
+  const settled = Promise.allSettled(pictures.map(async (img) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await img.decode();
+        return;
+      } catch {
+        // the next address, if there is one
+      }
+      const next = img.dataset.fallback || "";
+      delete img.dataset.fallback;
+      if (!next) break;
+      img.src = next;
+    }
     img.parentElement?.classList.add("is-missing");
     img.remove();
-  })));
+  }));
   const timeout = new Promise((resolve) => setTimeout(resolve, 5000));
-  return Promise.race([loaded, timeout]);
+  return Promise.race([settled, timeout]);
 }
 
 // Fewer cards and shorter summaries until they fit the cell. Returns how
@@ -341,7 +353,7 @@ export default async function render(shadow, ctx) {
     }
 
     const picture = film.image
-      ? `<img class="kb-img${film.image_kind === "still" ? " is-still" : ""}" src="${escapeHtml(film.image)}" alt="" decoding="sync" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('is-missing'); this.remove()">`
+      ? `<img class="kb-img${film.image_kind === "still" ? " is-still" : ""}" src="${escapeHtml(film.image)}"${film.image_fallback ? ` data-fallback="${escapeHtml(film.image_fallback)}"` : ""} alt="" decoding="sync" referrerpolicy="no-referrer">`
       : "";
     return `<article class="kb-card" style="--kb-accent: var(--accent-${accent}); --kb-accent-soft: var(--accent-${accent}-soft);">
         <div class="kb-content">
@@ -567,9 +579,11 @@ export default async function render(shadow, ctx) {
       ${footer}
     </div>`;
 
+  // The posters start loading at once; they are waited for below.
+  const pictures = whenPictures(shadow);
   const root = shadow.querySelector(".w");
   await whenStyled(shadow);
+  await pictures;
   fit(root, layout);
   sizeContent(root);
-  await whenPictures(shadow);
 }

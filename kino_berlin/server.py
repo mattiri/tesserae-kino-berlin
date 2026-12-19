@@ -73,6 +73,10 @@ USER_AGENT = "tesserae-widget-kino-berlin/0.1 (+kino_berlin)"
 HTTP_TIMEOUT_S = 12
 
 PROGRAM_CACHE_S = 6 * 3600
+# What a kept overview must have been written by. One read before the
+# pictures came through Berlin.de's image proxy holds addresses a browser
+# is no longer given, so it is read again once.
+OVERVIEW_READ = 2
 CINEMA_CACHE_S = 3 * 3600
 FILM_CACHE_S = 2 * 86400
 FILM_RETRY_S = 1800
@@ -182,20 +186,34 @@ def _attr(tag: str, name: str) -> str:
     return html.unescape(found.group(2)).strip() if found else ""
 
 
-def _picture_url(src: str) -> str:
-    """A picture's own address. Berlin.de shows its pictures through an
-    image proxy; the address behind ``/plain/`` is the picture itself."""
-    src = (src or "").strip()
-    if "/plain/" in src:
-        src = src.rsplit("/plain/", 1)[1]
-        plain = urllib.parse.unquote(src)
-        if plain.startswith(("http://", "https://")):
-            src = plain
+def _absolute(src: str) -> str:
+    """A picture's own address on Berlin.de, made absolute."""
     if src.startswith("//"):
         return "https:" + src
     if src.startswith("/"):
         return "https://www.berlin.de" + src
     return src
+
+
+def _picture(src: str) -> tuple[str | None, str | None]:
+    """The address a picture is loaded from, and a second one to try when
+    that one fails.
+
+    Berlin.de shows its pictures through an image proxy, whose address ends
+    in ``/plain/`` and the picture's own address. A browser is given the
+    picture at its own address only sometimes (Berlin.de turns away
+    requests that look like a browser's), so the widget loads a picture the
+    way Berlin.de's own page does, through the proxy, and falls back on the
+    picture's own address."""
+    src = (src or "").strip()
+    if not src:
+        return None, None
+    if "/plain/" in src:
+        own = urllib.parse.unquote(src.rsplit("/plain/", 1)[1])
+        if not own.startswith(("http://", "https://")):
+            own = _absolute(own)
+        return src, own
+    return _absolute(src), None
 
 
 def _iso_german(value: str) -> str | None:
@@ -272,9 +290,9 @@ def _teaser(block: str, section: str, start: str | None, rank: int) -> dict[str,
     link = _FILM_LINK.search(block)
     if not link:
         return None
-    poster = None
+    poster = fallback = None
     for img in re.finditer(r"<img\b[^>]*>", block, re.S):
-        poster = _picture_url(_attr(img.group(0), "data-src") or _attr(img.group(0), "src")) or None
+        poster, fallback = _picture(_attr(img.group(0), "data-src") or _attr(img.group(0), "src"))
         if poster:
             break
     title = ""
@@ -298,6 +316,7 @@ def _teaser(block: str, section: str, start: str | None, rank: int) -> dict[str,
         "id": int(link.group(1)),
         "title": title,
         "poster": poster,
+        "poster_fallback": fallback,
         "teaser": teaser,
         "top": section == "top",
         "start": start,
@@ -382,6 +401,7 @@ def _without_versions(films: list[dict[str, Any]]) -> list[dict[str, Any]]:
             other = film
         if not first.get("poster") and other.get("poster"):
             first["poster"] = other["poster"]
+            first["poster_fallback"] = other.get("poster_fallback")
         for field in ("teaser", "start"):
             if not first.get(field) and other.get(field):
                 first[field] = other[field]
@@ -437,7 +457,7 @@ def parse_film(markup: str, film_id: int) -> dict[str, Any]:
     for img in re.finditer(r"<img\b[^>]*>", main, re.S):
         src = _attr(img.group(0), "src")
         if "filmbilder" in src:
-            film["still"] = _picture_url(src)
+            film["still"] = _picture(src)[0]
             break
 
     for paragraph in re.finditer(r"<p[^>]*>(.*?)</p>", main, re.S):
@@ -503,6 +523,7 @@ def _fresh_overview() -> dict[str, Any]:
     if not page["films"]:
         raise ValueError("Berlin.de lists no film")
     page["fetched"] = time.time()
+    page["read"] = OVERVIEW_READ
     return page
 
 
@@ -511,7 +532,8 @@ def _overview(data_dir: Path) -> tuple[dict[str, Any], bool]:
     reached, the last one read serves; the second value says so."""
     cache = data_dir / "programme.json"
     cached = _cache_read(cache, PROGRAM_CACHE_S)
-    if isinstance(cached, dict) and isinstance(cached.get("films"), list) and cached["films"]:
+    if isinstance(cached, dict) and isinstance(cached.get("films"), list) and cached["films"] \
+            and cached.get("read") == OVERVIEW_READ:
         return cached, False
     try:
         fresh = _fresh_overview()
@@ -990,16 +1012,19 @@ def programme(
         title = entry.get("title") or film.get("title") or f"Film {film_id}"
 
         picture = entry.get("poster")
+        picture_fallback = entry.get("poster_fallback")
         picture_kind = "poster"
         if not picture:
             picture = _named_poster(film_id, data_dir)
+            picture_fallback = None
         if not picture and film.get("still"):
-            picture, picture_kind = film["still"], "still"
+            picture, picture_fallback, picture_kind = film["still"], None, "still"
 
         item: dict[str, Any] = {
             "id": film_id,
             "title": title,
             "image": picture,
+            "image_fallback": picture_fallback,
             "image_kind": picture_kind,
             "genre": film.get("genre") or "",
             "runtime": film.get("runtime"),

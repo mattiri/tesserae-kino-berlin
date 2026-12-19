@@ -129,17 +129,36 @@ class ParseOverview(unittest.TestCase):
     def test_a_teaser_has_poster_title_and_text(self) -> None:
         film = next(f for f in self.overview["films"] if f["id"] == 317119)
         self.assertEqual(film["title"], "Eisensturm")
-        self.assertEqual(film["poster"], "https://www.berlin.de/kino/_img/filmbilder/p_317119_Plakat600.jpg")
+        own = "https://www.berlin.de/kino/_img/filmbilder/p_317119_Plakat600.jpg"
+        self.assertTrue(film["poster"].startswith("https://imgproxy.berlinonline.net/"))
+        self.assertTrue(film["poster"].endswith(f"/plain/{own}"))
+        self.assertEqual(film["poster_fallback"], own)
         self.assertTrue(film["teaser"].startswith("Drei Reiche geraten"))
         self.assertFalse(film["teaser"].endswith("mehr"))
         self.assertEqual(film["start"], "2026-12-16")
         self.assertFalse(film["top"])
 
-    def test_the_picture_is_asked_at_its_own_address(self) -> None:
+    def test_a_poster_is_loaded_the_way_berlin_de_shows_it(self) -> None:
+        """Berlin.de turns a browser away from a picture's own address at
+        times, but not from its image proxy: the poster comes from the
+        proxy, as on Berlin.de's own page, with the picture's own address
+        behind it."""
         for film in self.overview["films"]:
             if film["poster"]:
-                self.assertNotIn("imgproxy", film["poster"])
-                self.assertTrue(film["poster"].startswith("https://www.berlin.de/kino/_img/filmbilder/"))
+                self.assertIn("/plain/", film["poster"])
+                self.assertEqual(film["poster_fallback"], film["poster"].rsplit("/plain/", 1)[1])
+
+    def test_the_address_of_a_picture(self) -> None:
+        proxy = "https://imgproxy.berlinonline.net/sig/pr:kino/cb:1/plain/"
+        own = "https://www.berlin.de/kino/_img/filmbilder/p.jpg"
+        self.assertEqual(server._picture(proxy + own), (proxy + own, own))
+        self.assertEqual(server._picture(proxy + "/kino/_img/filmbilder/p.jpg"),
+                         (proxy + "/kino/_img/filmbilder/p.jpg", own))
+        self.assertEqual(server._picture("/kino/_img/filmbilder/p.jpg"), (own, None))
+        self.assertEqual(server._picture("//www.berlin.de/kino/_img/filmbilder/p.jpg"), (own, None))
+        self.assertEqual(server._picture(own), (own, None))
+        self.assertEqual(server._picture(""), (None, None))
+        self.assertEqual(server._picture(None), (None, None))
 
     def test_starts_are_newest_first(self) -> None:
         starts = [film["start"] for film in self.overview["films"] if not film["top"] and film["start"]]
@@ -523,7 +542,8 @@ class Programme(unittest.TestCase):
         self.assertEqual(film["runtime"], 158)
         self.assertEqual(film["fsk"], "12")
         self.assertEqual(film["start"], "2026-11-19")
-        self.assertTrue(film["image"].startswith("https://www.berlin.de/kino/_img/filmbilder/"))
+        self.assertTrue(film["image"].startswith("https://imgproxy.berlinonline.net/"))
+        self.assertTrue(film["image_fallback"].startswith("https://www.berlin.de/kino/_img/filmbilder/"))
         self.assertTrue(film["summary"])
         self.assertEqual(film["url"], "https://www.berlin.de/kino/_bin/filmdetail.php/317282/")
         self.assertNotIn("description", film, "the widget is given only what it shows")
@@ -734,6 +754,21 @@ class Programme(unittest.TestCase):
         before = len(berlin.urls)
         self.run_fetch({"page": 1}, folder, berlin=berlin)
         self.assertEqual(len(berlin.urls), before, "everything on the page is kept")
+
+    def test_an_overview_read_earlier_is_read_again(self) -> None:
+        # an earlier version of the widget kept the posters at their own addresses
+        folder = data_dir()
+        berlin = FakeBerlin()
+        self.run_fetch({"page": 1}, folder, berlin=berlin)
+        old = json.loads((folder / "programme.json").read_text(encoding="utf-8"))
+        old.pop("read")
+        for film in old["films"]:
+            film["poster"] = film.pop("poster_fallback", None) or film["poster"]
+        (folder / "programme.json").write_text(json.dumps(old), encoding="utf-8")
+        before = berlin.urls.count(server.INDEX_URL)
+        data = self.run_fetch({"page": 1}, folder, berlin=berlin)
+        self.assertEqual(berlin.urls.count(server.INDEX_URL), before + 1, "the overview is read again")
+        self.assertTrue(data["items"][0]["image"].startswith("https://imgproxy.berlinonline.net/"))
 
     def test_the_choices_for_the_editor(self) -> None:
         server._MEMORY.update(t=0.0, rows=None)
